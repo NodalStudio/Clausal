@@ -82,16 +82,16 @@ rounding: { each: down to 0.01 EUR }
     expect(result).toMatchObject({ state: "not_applicable", trace: { reason: "applies_if" } });
   });
 
-  it("is not applicable outside its validity, which is [from, to)", () => {
+  it("is unsupported outside its validity, which is [from, to)", () => {
     const dated = setOf(
       synthetic("synthetic.dated", "valid: { from: 2020-01-01, to: 2021-01-01 }\n"),
     );
     const state = (day: string) =>
       evaluate(dated, "synthetic.dated", { base: "1" }, { on: day }).state;
-    expect(state("2019-12-31")).toBe("not_applicable");
+    expect(state("2019-12-31")).toBe("unsupported");
     expect(state("2020-01-01")).toBe("resolved");
     expect(state("2020-12-31")).toBe("resolved");
-    expect(state("2021-01-01")).toBe("not_applicable");
+    expect(state("2021-01-01")).toBe("unsupported");
     expect(evaluate(dated, "synthetic.dated", {}, { on: "2021-01-01" }).trace.reason).toBe(
       "outside_validity",
     );

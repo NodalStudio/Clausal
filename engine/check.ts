@@ -4,7 +4,7 @@
 import { type Clause, domain, parseClause } from "./clause.ts";
 import { type ClauseSet, evaluate, type Facts } from "./evaluate.ts";
 import type { Node } from "./typing.ts";
-import { ClausalError, type IssueCode, parseLiteral } from "./values.ts";
+import { ClausalError, type IssueCode, parseLiteral, type Type, typeName } from "./values.ts";
 import { cmp, type Dec } from "./decimal.ts";
 
 export type Issue = { code: IssueCode; file: string; clause?: string; message: string };
@@ -59,6 +59,7 @@ export function check(files: { file: string; text: string }[]): CheckReport {
     });
   }
 
+  const cyclic = new Set<Clause>();
   for (const l of loaded) {
     const parent = l.clause.exception_of;
     if (parent === undefined) continue;
@@ -72,11 +73,44 @@ export function check(files: { file: string; text: string }[]): CheckReport {
     ) {
       if (chain.includes(up)) {
         report("cycle", l, `exceptions depend on each other: ${[...chain, up].join(" -> ")}`);
+        cyclic.add(l.clause);
         break;
       }
       chain.push(up);
     }
   }
+
+  // One set of facts is read by a clause and by every exception below it, so a name they share
+  // has one type in all of them that can be in force together.
+  const root = (lineage: string): string => {
+    const seen = [lineage];
+    for (;;) {
+      const up = lineages.get(seen.at(-1)!)?.[0]?.clause.exception_of;
+      if (up === undefined) return seen.at(-1)!;
+      // A cycle has no top; it is reported above, any member of it names the family.
+      if (seen.includes(up)) return up;
+      seen.push(up);
+    }
+  };
+  const families = Map.groupBy(loaded, (l) => root(l.clause.lineage));
+  for (const family of families.values()) {
+    family.forEach((l, i) => {
+      for (const other of family.slice(0, i)) {
+        if (other.clause.lineage === l.clause.lineage || !overlap(l.clause, other.clause)) continue;
+        for (const [name, fact] of Object.entries(l.clause.facts)) {
+          if (!Object.hasOwn(other.clause.facts, name)) continue;
+          const theirs = other.clause.facts[name]!.type;
+          if (typeName(theirs) !== typeName(fact.type))
+            report(
+              "type",
+              l,
+              `fact ${name} is a ${typeName(fact.type)} here and a ${typeName(theirs)} in ${other.clause.id}: a clause and its exceptions read the same facts`,
+            );
+        }
+      }
+    });
+  }
+
   const siblings = Map.groupBy(
     loaded.filter((l) => l.clause.exception_of),
     (l) => l.clause.exception_of!,
@@ -101,6 +135,8 @@ export function check(files: { file: string; text: string }[]): CheckReport {
   for (const l of loaded) {
     if (l.clause.kind === "decision")
       checkTable(l.clause, (code, message) => report(code, l, message));
+    // A clause in a cycle of exceptions cannot be evaluated: the cycle is the issue to fix first.
+    if (cyclic.has(l.clause)) continue;
     l.clause.examples.forEach((example, i) => {
       examples += 1;
       const failure = runExample(set, l.clause, example);
@@ -133,6 +169,7 @@ const show = (facts: Facts): string =>
  * Says how two exceptions of one clause can apply together, or null when they provably cannot.
  * Proven only by enumeration, so only when every fact their conditions read is Boolean or Enum;
  * conditions on other types are left to evaluation, which reports the conflict when it happens.
+ * A fact the two declare with different types is its own issue, and nothing is said here.
  */
 function bothApply(a: Clause, b: Clause): string | null {
   if (!a.applies_if || !b.applies_if) return "and one of them has no applies_if";
@@ -147,7 +184,10 @@ function bothApply(a: Clause, b: Clause): string | null {
   }
   const single = (c: Clause): ClauseSet => ({ clauses: [{ ...c, exception_of: undefined }] });
   const on = a.valid.from > b.valid.from ? a.valid.from : b.valid.from;
-  const hit = combinations([...facts])?.find((given) =>
+  const all = combinations([...facts]);
+  if (all === null)
+    return `and their conditions read more than ${MAX_COMBINATIONS} combinations of facts, which cannot be enumerated`;
+  const hit = all.find((given) =>
     [a, b].every((c) => evaluate(single(c), c.lineage, given, { on }).state !== "not_applicable"),
   );
   return hit ? `and both apply when ${show(hit)}` : null;
@@ -190,6 +230,10 @@ export function runExample(
   clause: Clause,
   example: Clause["examples"][number],
 ): string | null {
+  const facts = factsBelow(set, clause);
+  const stranger = Object.keys(example.given).find((name) => !facts.has(name));
+  if (stranger)
+    return `given "${stranger}" is not a fact of ${clause.lineage} or of its exceptions`;
   let result;
   try {
     result = evaluate(set, clause.lineage, example.given, { on: example.on ?? clause.valid.from });
@@ -205,18 +249,36 @@ export function runExample(
   }
   if (result.state !== "resolved") return `expected a value, got ${result.state}${missing}`;
   for (const [name, expected] of Object.entries(example.expect)) {
-    const actual = result.value?.[name];
+    const actual =
+      result.value && Object.hasOwn(result.value, name) ? result.value[name] : undefined;
     if (actual === undefined) return `the clause has no output "${name}"`;
     if (!sameValue(expected, actual)) return `${name}: expected ${expected}, got ${actual}`;
   }
   return null;
 }
 
-/** `1000.00 EUR` and `1000.0000 EUR` are the same amount; `1000` and `1000.00 EUR` are not. */
+/** The names of the facts a clause reads, in any revision, with those of the exceptions below it. */
+function factsBelow(set: ClauseSet, clause: Clause): Set<string> {
+  const lineages = new Set([clause.lineage]);
+  for (let size = 0; size !== lineages.size;) {
+    size = lineages.size;
+    for (const c of set.clauses)
+      if (c.exception_of !== undefined && lineages.has(c.exception_of)) lineages.add(c.lineage);
+  }
+  return new Set(
+    set.clauses.filter((c) => lineages.has(c.lineage)).flatMap((c) => Object.keys(c.facts)),
+  );
+}
+
+/**
+ * `1000.00 EUR` and `1000.0000 EUR` are the same amount, `5` and `5.0` the same number; `1000`
+ * and `1000.00 EUR` are not the same thing.
+ */
 function sameValue(expected: string, actual: string): boolean {
   const [e, a] = [parseLiteral(expected), parseLiteral(actual)];
   if (!e || !a) return expected === actual;
-  if (JSON.stringify(e.type) !== JSON.stringify(a.type)) return false;
+  const quantity = (t: Type): string => (t.kind === "Integer" ? "Decimal" : typeName(t));
+  if (quantity(e.type) !== quantity(a.type)) return false;
   return typeof e.value === "object"
     ? cmp(e.value as Dec, a.value as Dec) === 0
     : e.value === a.value;

@@ -199,7 +199,7 @@ output:
       messages(withExamples("  - { given: { base: 1 EUR }, expect: { result: 1 } }\n")),
     ).toEqual(['example 1: fact base: "1 EUR" is not a Decimal']);
     expect(
-      codes(withExamples('  - { on: 2019-01-01, given: { base: "1" }, expect: not_applicable }\n')),
+      codes(withExamples('  - { on: 2019-01-01, given: { base: "1" }, expect: unsupported }\n')),
     ).toEqual([]);
   });
 

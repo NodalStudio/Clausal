@@ -55,6 +55,11 @@ export function parseType(text: string): Type {
   const members = /^Enum<(.+)>$/.exec(text);
   if (members) {
     const values = members[1]!.split("|").map((v) => v.trim());
+    if (values.includes(UNKNOWN))
+      throw new ClausalError(
+        "type",
+        `"${UNKNOWN}" cannot be a member of ${text}: it is the unknown value of every type`,
+      );
     if (values.every((v) => ENUM_MEMBER.test(v)) && new Set(values).size === values.length) {
       return { kind: "Enum", values };
     }

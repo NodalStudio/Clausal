@@ -3,6 +3,7 @@
 // amount ever passes through a JS number.
 
 import { z } from "zod";
+import { RESERVED } from "./expr.ts";
 import { isLocalDate } from "./values.ts";
 
 export const KINDS = ["parameter", "calculation", "decision"] as const;
@@ -19,7 +20,10 @@ const NAME = /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$/;
 export const CLAUSE_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*(@\d{4}-\d{2}-\d{2})?$/;
 
 const date = z.string().refine(isLocalDate, "not a date (YYYY-MM-DD)");
-const name = z.string().regex(NAME, "not a name (lower case, digits, _ and dots)");
+const name = z
+  .string()
+  .regex(NAME, "not a name (lower case, digits, _ and dots)")
+  .refine((n) => !RESERVED.has(n), "a word of the expression language cannot be a name");
 const text = z.string().min(1);
 
 const source = z.strictObject({
@@ -43,7 +47,10 @@ const fact = z.strictObject({
 const example = z.strictObject({
   on: date.optional(),
   given: z.record(name, text).default({}),
-  expect: z.union([z.enum(UNRESOLVED_STATES), z.record(name, text)]),
+  expect: z.union([
+    z.enum(UNRESOLVED_STATES),
+    z.record(name, text).refine((o) => Object.keys(o).length > 0, "compares no output"),
+  ]),
 });
 
 const row = z.strictObject({

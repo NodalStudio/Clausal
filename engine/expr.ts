@@ -28,14 +28,20 @@ export type Ast =
 
 type Token = { kind: "lit" | "enum" | "name" | "sym"; text: string; at: number };
 
-// A date is matched before a number, so `2015-01-01` is a date and never two subtractions.
+// A date is matched before a number, so `2015-01-01` is a date and never two subtractions. A
+// number has no leading zero.
+const DATE = /^\d{4}-\d{2}-\d{2}(?![\w.-])/;
+const DATE_SHAPED = /^\d{4}-\d{2}-\d{2}/;
 const TOKENS: [Token["kind"], RegExp][] = [
-  ["lit", /^\d{4}-\d{2}-\d{2}(?![\w.-])/],
-  ["lit", /^\d+(?:\.\d+)?(?: ?%| [A-Z]{3}(?![\w.]))?(?![\w.])/],
+  ["lit", DATE],
+  ["lit", /^(?:0|[1-9]\d*)(?:\.\d+)?(?: ?%| [A-Z]{3}(?![\w.]))?(?![\w.])/],
   ["enum", /^'[a-z][a-z0-9_]*'/],
   ["name", /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)*/],
   ["sym", /^(?:<=|>=|==|!=|[-+*/<>(),])/],
 ];
+
+/** Bounds the depth of the tree, so that parsing, typing and evaluating it never exhaust the stack. */
+const MAX_TOKENS = 1000;
 
 function tokenise(text: string): Token[] {
   const tokens: Token[] = [];
@@ -47,12 +53,20 @@ function tokenise(text: string): Token[] {
       at += space[0].length;
       continue;
     }
+    // What starts like a date is a date or an error, never the subtractions it could be read as.
+    if (DATE_SHAPED.test(rest) && !DATE.test(rest))
+      throw new ClausalError(
+        "syntax",
+        `"${rest.slice(0, 12)}" at ${at} is not a date in "${text}"`,
+      );
     const found = TOKENS.map(([kind, re]) => [kind, re.exec(rest)] as const).find(([, m]) => m);
     if (!found)
       throw new ClausalError("syntax", `unexpected "${rest.slice(0, 12)}" at ${at} in "${text}"`);
     const [kind, m] = found;
     tokens.push({ kind, text: kind === "enum" ? m![0].slice(1, -1) : m![0], at });
     at += m![0].length;
+    if (tokens.length > MAX_TOKENS)
+      throw new ClausalError("syntax", `an expression has at most ${MAX_TOKENS} tokens`);
   }
   return tokens;
 }
@@ -75,7 +89,18 @@ const BINARY = new Map<string, [BinaryOp, number]>([
 const NOT_POWER = 3;
 const COMPARISON = 4;
 const UNARY_MINUS = 7;
-const RESERVED = new Set(["and", "or", "not", "min", "max", "round", "true", "false", "unknown"]);
+/** Words of the language: never the name of a param, a fact or an output. */
+export const RESERVED = new Set([
+  "and",
+  "or",
+  "not",
+  "min",
+  "max",
+  "round",
+  "true",
+  "false",
+  "unknown",
+]);
 
 export function parseExpression(text: string): Ast {
   const tokens = tokenise(text);

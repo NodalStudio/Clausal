@@ -107,6 +107,17 @@ exports[`trace > is a deterministic graph of plain data, from the result back to
         "value": "10 %",
       },
     },
+    "sources": [
+      {
+        "quote": "the allowance is 10 percent of the base, at most 500 units",
+        "ref": "synthetic-text@1",
+        "supports": [
+          "params.rate",
+          "params.ceiling",
+          "output",
+        ],
+      },
+    ],
     "state": "resolved",
   },
   "value": {

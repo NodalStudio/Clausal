@@ -54,6 +54,12 @@ export type Clause = {
 
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
 
+/** Whether a parsed document holds the key `__proto__` anywhere: no plain object can carry it. */
+function holdsProtoKey(doc: unknown): boolean {
+  if (typeof doc !== "object" || doc === null) return false;
+  return Object.hasOwn(doc, "__proto__") || Object.values(doc).some(holdsProtoKey);
+}
+
 export function parseClause(yamlText: string): Clause {
   let doc: unknown;
   try {
@@ -61,6 +67,7 @@ export function parseClause(yamlText: string): Clause {
   } catch (e) {
     throw new ClausalError("schema", `not valid YAML: ${(e as Error).message}`);
   }
+  if (holdsProtoKey(doc)) throw new ClausalError("schema", '"__proto__" cannot be a key');
   const parsed = clauseSchema.safeParse(doc);
   if (!parsed.success) {
     const problems = parsed.error.issues.map(
@@ -99,7 +106,8 @@ function loadClause(raw: RawClause): Clause {
       type: lit.type,
       value: formatValue(lit.value, lit.type),
       origin: p.origin,
-      ...(p.text && { text: p.text }),
+      // White space is collapsed as in the quotes, so that the text is found in them as written here.
+      ...(p.text && { text: squash(p.text) }),
     };
     const constant = typeof lit.value === "object" ? (lit.value as Dec) : undefined;
     scope.set(name, { ref: `params.${name}`, type: lit.type, ...(constant && { constant }) });
@@ -148,12 +156,17 @@ function loadClause(raw: RawClause): Clause {
 
   for (const s of sources) {
     for (const target of s.supports ?? []) {
-      const [where, name] = target.split(".", 2) as [string, string | undefined];
+      // `params.allowance.rate` is the param `allowance.rate`: only the first dot separates.
+      const dot = target.indexOf(".");
+      const [where, name] =
+        dot < 0 ? [target, undefined] : [target.slice(0, dot), target.slice(dot + 1)];
       const known =
-        (where === "params" && name !== undefined && name in params) ||
+        (where === "params" && name !== undefined && Object.hasOwn(params, name)) ||
         (where === "output" &&
-          (name === undefined ? raw.kind !== "parameter" : name in clause.output)) ||
-        target === "applies_if" ||
+          (name === undefined ? raw.kind !== "parameter" : Object.hasOwn(clause.output, name))) ||
+        (target === "applies_if" && clause.applies_if !== undefined) ||
+        target === "valid" ||
+        (target === "anchor" && clause.anchor !== undefined) ||
         (where === "rows" && clause.rows?.some((r) => r.id === name));
       if (!known) fail(`source ${s.ref} supports "${target}", which this clause does not have`);
     }
@@ -163,7 +176,7 @@ function loadClause(raw: RawClause): Clause {
     const text =
       p.text ??
       fail(`param ${name} is literal and needs the text it was read from`, "literal-not-in-quote");
-    if (!sourcesOf(clause, `params.${name}`).some((s) => s.quote.includes(squash(text)))) {
+    if (!sourcesOf(clause, `params.${name}`).some((s) => s.quote.includes(text))) {
       fail(
         `param ${name}: "${text}" does not appear verbatim in a quote of its sources`,
         "literal-not-in-quote",
@@ -211,7 +224,8 @@ function typeOutputs(raw: RawClause, scope: Scope): Record<string, Node> {
     const later = namesIn(ast).find((n) => asts.has(n) && !local.has(n));
     if (later)
       throw new ClausalError("type", `output ${name} uses ${later}, which is declared after it`);
-    output[name] = typeExpression(withRounding(ast, raw.rounding[name]), local);
+    const rule = Object.hasOwn(raw.rounding, name) ? raw.rounding[name] : undefined;
+    output[name] = typeExpression(withRounding(ast, rule), local);
     local.set(name, { ref: `output.${name}`, type: output[name].type });
   }
   const stray = Object.keys(raw.rounding).find((n) => !asts.has(n));
@@ -259,8 +273,9 @@ function loadRows(raw: RawClause, clause: Clause): Row[] {
       fail(`row ${r.id} cites ${r.source}, which is not a source of the clause`, "schema");
     const when: Record<string, string[]> = {};
     for (const [input, accepted] of Object.entries(r.when)) {
-      const fact =
-        clause.facts[input] ?? fail(`row ${r.id} tests "${input}", which is not a declared fact`);
+      const fact = Object.hasOwn(clause.facts, input)
+        ? clause.facts[input]!
+        : fail(`row ${r.id} tests "${input}", which is not a declared fact`);
       when[input] = [accepted].flat().map((v) => {
         const value = readValue(v, fact.type, `row ${r.id}, ${input}`);
         return value === null

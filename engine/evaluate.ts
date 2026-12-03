@@ -2,7 +2,7 @@
 // Pure: no clock, no I/O. Unknown is a value of its own and follows three-valued logic.
 
 import { add, cmp, type Dec, divExact, divRound, mul, neg, ONE, sub } from "./decimal.ts";
-import { type Clause, sourcesOf } from "./clause.ts";
+import { type Clause, type Source, sourcesOf } from "./clause.ts";
 import type { Node } from "./typing.ts";
 import {
   ClausalError,
@@ -33,10 +33,12 @@ export type Trace = {
   clause: string;
   on: string;
   state: State;
-  /** Why a known clause did not apply. */
+  /** Why a known clause gave no value: no revision covers the date, or its condition is false. */
   reason?: "outside_validity" | "applies_if";
   hash?: string;
   anchor?: string;
+  /** Every source of the clause, with what each declares it supports. */
+  sources?: Source[];
   applies_if?: TraceNode;
   outputs?: { name: string; value: string; expr: TraceNode }[];
   /** Decision: the row that matched. */
@@ -85,22 +87,45 @@ export function evaluate(
   if (revisions.length === 0)
     return { state: "unsupported", trace: { clause: id, on, state: "unsupported" } };
   const current = revisions.filter((c) => inForce(c, on));
+  // No revision in force is the absence of a clause for that date, never "does not concern".
   if (current.length === 0) {
     return {
-      state: "not_applicable",
-      trace: { clause: id, on, state: "not_applicable", reason: "outside_validity" },
+      state: "unsupported",
+      trace: { clause: id, on, state: "unsupported", reason: "outside_validity" },
     };
   }
   if (current.length > 1) {
     return { state: "conflict", trace: { clause: id, on, state: "conflict" } };
   }
-  return evaluateClause(set, current[0]!, facts, on);
+  return evaluateClause(set, current[0]!, facts, on, []);
 }
 
-function evaluateClause(set: ClauseSet, clause: Clause, facts: Facts, on: string): Result {
+/** The text given for a fact; unknown when it is not given. Only own keys of `facts` count. */
+function given(facts: Facts, name: string): string {
+  if (!Object.hasOwn(facts, name)) return UNKNOWN;
+  const text: unknown = facts[name];
+  if (typeof text !== "string")
+    throw new ClausalError("type", `fact ${name} must be given as text, not as a ${typeof text}`);
+  return text;
+}
+
+/** `path` holds the lineages already replaced by an exception on the way to this clause. */
+function evaluateClause(
+  set: ClauseSet,
+  clause: Clause,
+  facts: Facts,
+  on: string,
+  path: string[],
+): Result {
+  if (path.includes(clause.lineage))
+    throw new ClausalError(
+      "cycle",
+      `exceptions depend on each other: ${[...path, clause.lineage].join(" -> ")}`,
+    );
   const env: Env = new Map();
   const trace: Trace = { clause: clause.id, on, state: "resolved", hash: clause.hash };
   if (clause.anchor) trace.anchor = clause.anchor;
+  trace.sources = clause.sources;
   const done = (state: State, rest: Omit<Result, "state" | "trace"> = {}): Result => {
     trace.state = state;
     return { state, ...rest, trace };
@@ -109,8 +134,9 @@ function evaluateClause(set: ClauseSet, clause: Clause, facts: Facts, on: string
   if (Object.keys(clause.params).length > 0) trace.params = {};
   for (const [name, p] of Object.entries(clause.params)) {
     env.set(`params.${name}`, parseLiteral(p.value)!.value);
+    const text = p.text;
     const quoted = sourcesOf(clause, `params.${name}`).filter(
-      (s) => p.text === undefined || s.quote.includes(p.text),
+      (s) => text === undefined || s.quote.includes(text),
     );
     trace.params![name] = {
       value: p.value,
@@ -121,7 +147,7 @@ function evaluateClause(set: ClauseSet, clause: Clause, facts: Facts, on: string
   }
   if (Object.keys(clause.facts).length > 0) trace.facts = {};
   for (const [name, f] of Object.entries(clause.facts)) {
-    const value = readValue(facts[name] ?? UNKNOWN, f.type, `fact ${name}`);
+    const value = readValue(given(facts, name), f.type, `fact ${name}`);
     env.set(`facts.${name}`, value);
     trace.facts![name] = {
       value: formatValue(value, f.type),
@@ -156,7 +182,7 @@ function evaluateClause(set: ClauseSet, clause: Clause, facts: Facts, on: string
     if (open.length > 0)
       return done("incomplete", { missing: union(open.map((e) => e.applies.missing)) });
     if (firing.length === 1) {
-      const result = evaluateClause(set, firing[0]!.clause, facts, on);
+      const result = evaluateClause(set, firing[0]!.clause, facts, on, [...path, clause.lineage]);
       trace.replaced_by = result.trace;
       return { ...result, trace: { ...trace, state: result.state } };
     }
@@ -191,7 +217,7 @@ function applicability(clause: Clause, facts: Facts): { value: boolean | null; m
   for (const [name, p] of Object.entries(clause.params))
     env.set(`params.${name}`, parseLiteral(p.value)!.value);
   for (const [name, f] of Object.entries(clause.facts)) {
-    env.set(`facts.${name}`, readValue(facts[name] ?? UNKNOWN, f.type, `fact ${name}`));
+    env.set(`facts.${name}`, readValue(given(facts, name), f.type, `fact ${name}`));
   }
   const { value, missing } = evaluateNode(clause.applies_if, env);
   return { value: value as boolean | null, missing };
@@ -274,7 +300,23 @@ function evaluateNode(node: Node, env: Env): Evaluated {
       args,
     });
   }
-  const operands = node.args.map((a) => evaluateNode(a, env));
+  // `and` / `or` read left to right and stop once the left operand decides: the right one is then
+  // not evaluated, which is how a condition guards a division (`b != 0 and round(a / b, ...) > 2`).
+  const operands: Evaluated[] = [];
+  for (const arg of node.args) {
+    const decided =
+      (node.op === "and" && operands[0]?.value === false) ||
+      (node.op === "or" && operands[0]?.value === true);
+    operands.push(
+      decided
+        ? {
+            value: null,
+            missing: [],
+            trace: { op: arg.op, type: typeName(arg.type), value: "not evaluated" },
+          }
+        : evaluateNode(arg, env),
+    );
+  }
   const values = operands.map((o) => o.value);
   const value = apply(node.op, values);
   // Only the operands that are unknown keep the result unknown: `false and unknown` lacks nothing.
