@@ -1,0 +1,38 @@
+id: es.cit.client-entertainment.cap
+kind: calculation
+title: Client and supplier entertainment is deductible up to 1 % of net turnover
+# From the first version of the article that holds the sentence; every later version read
+# (through @2024-12-22) keeps it word for word.
+valid: { from: 2015-01-01 }
+sources:
+  - ref: es-boe-boe-a-2014-12328-a15@2024-12-22
+    quote: >-
+      los gastos por atenciones a clientes o proveedores serán deducibles con el límite del
+      1 por ciento del importe neto de la cifra de negocios del período impositivo.
+    supports: [params.rate, output]
+params:
+  rate: { value: 1 %, origin: literal, text: "1 por ciento" }
+facts:
+  # The sum of the period's expenses a person qualified as client or supplier entertainment.
+  entertainment: { type: "Money<EUR>", from: qualified }
+  net_turnover: { type: "Money<EUR>", from: derived }
+anchor: period.end
+output:
+  cap: net_turnover * rate
+  deductible: min(entertainment, cap)
+  excess: entertainment - deductible
+plain:
+  en: Entertainment of clients and suppliers is deductible up to 1 % of the period's net turnover.
+examples:
+  # Invented round figures.
+  - given: { entertainment: 1500.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 500.00 EUR }
+  - given: { entertainment: 400.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 400.00 EUR, excess: 0.00 EUR }
+  # At the threshold: exactly the cap is deductible in full.
+  - given: { entertainment: 1000.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 0.00 EUR }
+  - given: { entertainment: 1000.01 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 0.01 EUR }
+  - given: { entertainment: unknown, net_turnover: 100000.00 EUR }
+    expect: incomplete
