@@ -1,0 +1,16 @@
+#!/bin/sh
+# Local mirror of the CI gates (.github/workflows/ci.yml), on the files staged
+# for this commit only. CI remains the authoritative check.
+set -e
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+echo "pre-commit: oxfmt --check"
+if ! echo "$staged" | tr '\n' '\0' | xargs -0 pnpm exec oxfmt --check --no-error-on-unmatched-pattern; then
+  echo ""
+  echo "Formatting issues found. Fix with: pnpm fmt" >&2
+  exit 1
+fi

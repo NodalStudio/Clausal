@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.DS_Store
+
+# Never committed: private working material (real documents, filed returns, client data).
+/.private/
+
+# Per-agent git worktrees (Claude Code).
+/.claude/worktrees/
