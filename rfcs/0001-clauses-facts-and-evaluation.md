@@ -76,7 +76,7 @@ kind: calculation
 title: Client and supplier entertainment is deductible up to 1 % of net turnover
 valid: { from: 2015-01-01 }
 sources:
-  - ref: es-boe-boe-a-2014-12328-a15@2024-12-22 # native id of the article version
+  - ref: es-boe-boe-a-2014-12328-a15@2015-01-01 # native id of the article version
     quote: >-
       los gastos por atenciones a clientes o proveedores serán deducibles con el límite del
       1 por ciento del importe neto de la cifra de negocios del período impositivo
@@ -86,7 +86,7 @@ params:
 facts:
   entertainment: { type: "Money<EUR>", from: qualified } # sum of expenses a person qualified
   net_turnover: { type: "Money<EUR>", from: derived }
-anchor: period.end
+anchor: period.start
 output:
   cap: net_turnover * rate
   deductible: min(entertainment, cap)
@@ -298,7 +298,10 @@ implemented and is recorded here, to be settled by a revision of this RFC.
 9. **Three-valued logic is given for `and` only.** `or` and `not` follow the same logic
    (`true or unknown = true`); arithmetic, comparison, `min`, `max` and `round` of an unknown
    are unknown; a fact that is not given is unknown. `missing` lists the unknown facts that
-   keep the result unknown, not every fact that was not given.
+   keep the result unknown, not every fact that was not given. `and` and `or` read left to
+   right and do not evaluate their right operand once the left one decides (`false and …`,
+   `true or …`); the trace shows it as `not evaluated`. With no conditional in the language,
+   this is how a condition guards a division by a fact: `b != 0 and round(a / b, down, 1) > 2`.
 10. **`anchor` names a date the engine cannot compute.** The caller passes the date
     (`evaluate(..., { on })`); the anchor is declared and carried into the trace, nothing more.
 11. **Exceptions.** "No order between them" is read as: the only order is `exception_of`
@@ -306,25 +309,59 @@ implemented and is recorded here, to be settled by a revision of this RFC.
     same clause are a `conflict`. An exception is considered only when its parent is in force
     and applies; while it is unknown whether an exception applies, the result is `incomplete`.
     "Unordered exceptions" can be refused before evaluation only by enumeration: 0.1 proves it
-    for conditions that read `Boolean` and `Enum` facts, and leaves the others to evaluation.
-12. **Some failures have no state.** A fact of the wrong type, an evaluation date that is not
-    a date and a division by zero inside a rounded division raise an error instead of
-    returning one of the five states.
+    for conditions that read `Boolean` and `Enum` facts, and leaves the others to evaluation;
+    two conditions that together read more than 10 000 combinations of such facts are refused
+    as not enumerable. One set of facts is given for a clause and all the exceptions below it,
+    so a fact name they share must have one type in all of them, which `check` refuses
+    otherwise. A cycle of exceptions is refused by `check` and is an error at evaluation.
+12. **Some failures have no state.** A fact of the wrong type or not given as text (a JS
+    number never enters as a quantity), an evaluation date that is not a date, a cycle of
+    exceptions and a division by zero that no condition guards (gap 9) raise an error instead
+    of returning one of the five states.
 13. **`supports` has no vocabulary.** Read as `params.<name>`, `output`, `output.<name>`,
-    `applies_if` or `rows.<id>`. A `literal` is looked for in the quotes that declare they
+    `applies_if`, `valid`, `anchor` or `rows.<id>`; the name is everything after the first dot
+    (`params.allowance.rate` is the param `allowance.rate`), and a target the clause does not
+    have is refused. A `literal` is looked for in the quotes that declare they
     support it, in every quote of the clause otherwise, after collapsing white space. It is a
     substring test: `1 por ciento` is also found inside `11 por ciento`.
 14. **A `derived` param has no place for its formula**, so nothing about it is checked.
 15. **Examples do not say on which date they run.** An example takes an optional `on`; without
     it, the clause's `valid.from`. `expect` is one of the unresolved states or the outputs to
-    compare (by value: `1000.00 EUR` equals `1000.0000 EUR`).
+    compare, at least one (by value: `1000.00 EUR` equals `1000.0000 EUR`, and `5` equals
+    `5.0`). A name in `given` must be a fact of the clause or of one of its exceptions, so that
+    a misspelt fact does not pass as an unknown one. `evaluate` itself ignores a fact the
+    clause does not declare: one set of facts serves several clauses.
 16. **Literals in expressions.** An enum member is written in single quotes
-    (`status == 'student'`); `2015-01-01` is always a date, never two subtractions.
+    (`status == 'student'`); `2015-01-01` is always a date, never two subtractions, and a text
+    that starts like a date without being one (`2015-01-01-a`) is refused. A number has no
+    leading zero. An expression has at most 1 000 tokens. The words of the language (`and`,
+    `or`, `not`, `min`, `max`, `round`, `true`, `false`, `unknown`) cannot name a param, a fact
+    or an output; `unknown` cannot be an enum member, and `__proto__` cannot be a key.
 17. **"Clause and revision" in the trace** is the clause id and the sha256 of the loaded
     clause (its typed trees included), not of the file. The hash of the source text (§5) is
     not carried.
 18. **The example of §4.2 holds more than its quote.** The quoted sentence says nothing of
-    rounding the cap, so the clause in `packs/es-tax` leaves `rounding` out. Its `valid.from`
-    is the date of the first version of the article that holds the sentence; whether the limit
-    applies by the start or the end of the tax period (`anchor: period.end`) is not settled by
-    that sentence and is left to the professional's review.
+    rounding the cap, so the clause in `packs/es-tax` leaves `rounding` out and returns the
+    exact product (`333.33 EUR × 1 %` is `3.3333 EUR`). Nor does it say what a negative
+    turnover or expense gives: the clause adds no guard. Both are left to the professional's
+    review. Its `valid.from` and its anchor come from a second source, the law's final
+    provision on its entry into force, which applies it to the tax periods that start from
+    2015-01-01: the anchor is `period.start`.
+19. **A date outside every revision of a known clause.** §4.7 has `not_applicable` for a clause
+    that "does not concern this situation" and `unsupported` when "no clause covers" it. Read
+    as: no revision in force on the date is `unsupported` (the trace says
+    `reason: outside_validity`), because the law of that date is simply not in the set;
+    `not_applicable` is kept for a clause in force whose `applies_if` is false.
+20. **"Every literal that carries legal meaning is a named `param`" (§4.2) is not enforced.**
+    Whether a literal carries legal meaning is not something the engine can tell (`2` in
+    `total / 2`, `0 EUR` in a guard): 0.1 accepts any literal in an expression, and such a
+    literal escapes the verbatim check. It is left to the person's review.
+21. **One `ref` for several versions of an article.** A source names one article version (§5),
+    while a clause may stay valid across later versions that keep the quoted sentence. A source
+    has no validity of its own in the format, so the clause cites the version in force on its
+    `valid.from`, and an evaluation on a later date traces to that version. That the later
+    versions keep the sentence is checked by whoever reads them, not by the engine.
+22. **"Source quotes" in the trace.** A param carries the quotes that hold its text; the trace
+    also carries every source of the clause with what it declares it supports, so that an
+    output, a condition, a validity or an anchor reaches its quote even when the clause has no
+    params.

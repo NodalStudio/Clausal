@@ -18,7 +18,7 @@ kind: calculation
 title: Client and supplier entertainment is deductible up to 1 % of net turnover
 valid: { from: 2015-01-01 }
 sources:
-  - ref: es-boe-boe-a-2014-12328-a15@2024-12-22
+  - ref: es-boe-boe-a-2014-12328-a15@2015-01-01
     quote: >-
       los gastos por atenciones a clientes o proveedores serán deducibles con el límite del
       1 por ciento del importe neto de la cifra de negocios del período impositivo
@@ -82,7 +82,8 @@ const result = evaluate(
   set,
   "es.cit.client-entertainment.cap",
   { entertainment: "1500.00 EUR", net_turnover: "100000.00 EUR" },
-  { on: "2025-12-31" },
+  // The date the clause's anchor names: here the start of the tax period.
+  { on: "2025-01-01" },
 );
 // result.state === "resolved"; result.value.deductible === "1000.0000 EUR"; result.trace
 ```
