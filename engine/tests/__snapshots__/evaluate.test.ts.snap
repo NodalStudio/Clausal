@@ -1,0 +1,128 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`trace > is a deterministic graph of plain data, from the result back to the quotes 1`] = `
+{
+  "state": "resolved",
+  "trace": {
+    "anchor": "period.end",
+    "applies_if": {
+      "op": "ref",
+      "ref": "facts.resident",
+      "type": "Boolean",
+      "value": "true",
+    },
+    "clause": "synthetic.allowance",
+    "facts": {
+      "base": {
+        "from": "recorded",
+        "type": "Money<EUR>",
+        "value": "1234.56 EUR",
+      },
+      "resident": {
+        "from": "qualified",
+        "type": "Boolean",
+        "value": "true",
+      },
+    },
+    "hash": "35bbc6efa3351b4c315ff1b397a756e7921c29c0c1327d51dae9c2bdc6b76449",
+    "on": "2024-06-30",
+    "outputs": [
+      {
+        "expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "op": "ref",
+                  "ref": "facts.base",
+                  "type": "Money<EUR>",
+                  "value": "1234.56 EUR",
+                },
+                {
+                  "op": "ref",
+                  "ref": "params.rate",
+                  "type": "Ratio",
+                  "value": "10 %",
+                },
+              ],
+              "op": "mul",
+              "type": "Money<EUR>",
+              "value": "123.4560 EUR",
+            },
+          ],
+          "mode": "half_up",
+          "op": "round",
+          "step": "0.01 EUR",
+          "type": "Money<EUR>",
+          "value": "123.46 EUR",
+        },
+        "name": "raw",
+        "value": "123.46 EUR",
+      },
+      {
+        "expr": {
+          "args": [
+            {
+              "op": "ref",
+              "ref": "output.raw",
+              "type": "Money<EUR>",
+              "value": "123.46 EUR",
+            },
+            {
+              "op": "ref",
+              "ref": "params.ceiling",
+              "type": "Money<EUR>",
+              "value": "500.00 EUR",
+            },
+          ],
+          "op": "min",
+          "type": "Money<EUR>",
+          "value": "123.46 EUR",
+        },
+        "name": "allowance",
+        "value": "123.46 EUR",
+      },
+    ],
+    "params": {
+      "ceiling": {
+        "origin": "literal",
+        "sources": [
+          {
+            "quote": "the allowance is 10 percent of the base, at most 500 units",
+            "ref": "synthetic-text@1",
+          },
+        ],
+        "text": "500 units",
+        "value": "500.00 EUR",
+      },
+      "rate": {
+        "origin": "literal",
+        "sources": [
+          {
+            "quote": "the allowance is 10 percent of the base, at most 500 units",
+            "ref": "synthetic-text@1",
+          },
+        ],
+        "text": "10 percent",
+        "value": "10 %",
+      },
+    },
+    "sources": [
+      {
+        "quote": "the allowance is 10 percent of the base, at most 500 units",
+        "ref": "synthetic-text@1",
+        "supports": [
+          "params.rate",
+          "params.ceiling",
+          "output",
+        ],
+      },
+    ],
+    "state": "resolved",
+  },
+  "value": {
+    "allowance": "123.46 EUR",
+    "raw": "123.46 EUR",
+  },
+}
+`;

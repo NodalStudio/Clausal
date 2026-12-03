@@ -14,3 +14,13 @@ if ! echo "$staged" | tr '\n' '\0' | xargs -0 pnpm exec oxfmt --check --no-error
   echo "Formatting issues found. Fix with: pnpm fmt" >&2
   exit 1
 fi
+
+staged_ts=$(echo "$staged" | grep -E '\.(ts|mts|cts)$' || true)
+if [ -n "$staged_ts" ]; then
+  echo "pre-commit: oxlint"
+  if ! echo "$staged_ts" | tr '\n' '\0' | xargs -0 pnpm exec oxlint; then
+    echo ""
+    echo "Lint errors found." >&2
+    exit 1
+  fi
+fi

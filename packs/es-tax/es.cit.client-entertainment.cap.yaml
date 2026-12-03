@@ -1,0 +1,55 @@
+id: es.cit.client-entertainment.cap
+kind: calculation
+title: Client and supplier entertainment is deductible up to 1 % of net turnover
+# The law applies to the tax periods that start from 2015-01-01 (second source): the date that
+# picks the law is the start of the period.
+valid: { from: 2015-01-01 }
+sources:
+  # The version in force on valid.from. The six later versions of the article read (@2016-12-03,
+  # @2018-11-10, @2020-07-09, @2021-03-11, @2022-03-11, @2024-12-22) keep the sentence word for
+  # word.
+  - ref: es-boe-boe-a-2014-12328-a15@2015-01-01
+    quote: >-
+      los gastos por atenciones a clientes o proveedores serán deducibles con el límite del
+      1 por ciento del importe neto de la cifra de negocios del período impositivo.
+    supports: [params.rate, output]
+  - ref: es-boe-boe-a-2014-12328-dfduodecima@2015-01-01
+    quote: >-
+      La presente Ley entrará en vigor el día 1 de enero de 2015 y será de aplicación a los
+      períodos impositivos que se inicien a partir de la expresada fecha
+    supports: [valid, anchor]
+params:
+  rate: { value: 1 %, origin: literal, text: "1 por ciento" }
+facts:
+  # The sum of the period's expenses a person qualified as client or supplier entertainment.
+  entertainment: { type: "Money<EUR>", from: qualified }
+  net_turnover: { type: "Money<EUR>", from: derived }
+anchor: period.start
+output:
+  cap: net_turnover * rate
+  deductible: min(entertainment, cap)
+  excess: entertainment - deductible
+plain:
+  en: Entertainment of clients and suppliers is deductible up to 1 % of the period's net turnover.
+examples:
+  # Invented round figures.
+  - given: { entertainment: 1500.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 500.00 EUR }
+  - given: { entertainment: 400.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 400.00 EUR, excess: 0.00 EUR }
+  # At the threshold: exactly the cap is deductible in full.
+  - given: { entertainment: 1000.00 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 0.00 EUR }
+  - given: { entertainment: 1000.01 EUR, net_turnover: 100000.00 EUR }
+    expect: { cap: 1000.00 EUR, deductible: 1000.00 EUR, excess: 0.01 EUR }
+  # A turnover that is not round: the quoted sentence gives no rounding, so none is applied and
+  # the cap keeps its four decimals. Whether to round, and what a negative turnover or expense
+  # gives, is for the professional's review to decide.
+  - given: { entertainment: 10.00 EUR, net_turnover: 333.33 EUR }
+    expect: { cap: 3.3333 EUR, deductible: 3.3333 EUR, excess: 6.6667 EUR }
+  # A period that started before the law applies (on: its first day).
+  - on: 2014-07-01
+    given: { entertainment: 1500.00 EUR, net_turnover: 100000.00 EUR }
+    expect: unsupported
+  - given: { entertainment: unknown, net_turnover: 100000.00 EUR }
+    expect: incomplete
