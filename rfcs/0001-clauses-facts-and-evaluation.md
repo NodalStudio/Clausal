@@ -1,6 +1,6 @@
 # RFC 0001 — Clauses, facts and evaluation
 
-- Status: **draft**, for discussion
+- Status: **draft — implemented experimentally by engine 0.1**
 - Scope: the authoring format, the canonical model and the evaluation semantics of version 0.1
 
 ## 1. Summary
@@ -240,3 +240,91 @@ they are many:
 6. **Licences.** Open engine with open packs, or open engine and maintained packs apart.
 7. **Constraints and solvers.** Which subset of expressions must compile to a solver, and how
    a constraint that does not compile is reported rather than dropped.
+
+## Found while implementing
+
+Engine 0.1 (`engine/`) implements this RFC for the kinds `parameter`, `calculation` and
+`decision`. Where the text above is silent or contradicts itself, the simplest reading was
+implemented and is recorded here, to be settled by a revision of this RFC.
+
+### Not implemented in 0.1
+
+- The kinds `constraint` and `obligation`; `slot` and `resolution` objects (§4.5).
+- The types `Duration`, `CalendarPeriod`, `Interval<T>` and `Collection<T>`, and with them
+  `sum` / `count` (§4.4). The example of §4.5 (`employee.age < 18 years`) therefore does not load.
+- The anchor `each_day` (§4.6): one evaluation applies one date.
+- The source registry (§5): that a `ref` exists, that the quote is in the source, the hash of
+  the text read. Only what a clause file contains is checked.
+- Parameter origins `external` and `qualified` (§4.3): a param is `literal` or `derived`; a
+  fact says where it comes from (`recorded`, `derived`, `qualified`).
+- Validity per parameter (§4.6), pack versions, the review sheet and approvals (§6), the JSON
+  Schema of `spec/` (§7).
+
+### Gaps and the reading chosen
+
+1. **A `parameter` clause has no written form.** Read as: a clause with `params` only (no
+   facts, `applies_if`, `output` or rows); its value is its params.
+2. **A `decision` clause has no written form.** Read as: its `facts` are the inputs, each
+   `Boolean` or `Enum<a | b>` (a syntax this RFC does not give); `rows` of
+   `{ id, source, when, then }`, where `when` maps an input to a value or a list of values (an
+   input left out matches any value), `then` gives the same outputs in every row, and `source`
+   is the `ref` of one of the clause's sources; `hit_policy: unique` is the only policy. At
+   evaluation, one matching row is `resolved`, none is `unsupported`, several is `conflict`,
+   and a row that an unknown input neither matches nor excludes makes the result `incomplete`.
+3. **How a clause changes over time is not said**, while CI must refuse gaps and overlaps.
+   Read as: a later revision is another file whose id is `<id>@<valid.from>`. Revisions of one
+   id must follow each other exactly (`to` of one = `from` of the next); callers and
+   `exception_of` name the id without suffix and the date picks the revision.
+4. **Names.** A clause's params, facts and outputs share one namespace, and every name an
+   expression uses must be declared. A dotted name (`period.end`, `employee.age`) is a plain
+   name, with no structure behind it.
+5. **Outputs are ordered**, so an output may only use the ones before it; a cycle is reported
+   as a cycle, a forward reference as an error. A later output sees the rounded value of an
+   earlier one.
+6. **Rounding.** `rounding: { cap: half_up to 0.01 EUR }` is read as
+   `round(<expression of cap>, half_up, 0.01 EUR)`. The modes are not listed: 0.1 has `half_up`
+   (halves away from zero), `half_even`, `down` (towards zero) and `up` (away from zero).
+   Nothing is rounded implicitly: `100000.00 EUR * 1 %` is `1000.0000 EUR`, equal to
+   `1000.00 EUR` but not written the same.
+7. **Division is not specified.** A division must be exact or explicitly rounded, decided when
+   the clause is loaded: either it is the direct operand of `round` (or of a `rounding` rule),
+   and the exact quotient is rounded; or its divisor is a literal or a param whose digits hold
+   no prime but 2 and 5, so that the quotient of any decimal is a decimal.
+8. **Arithmetic between types is not specified.** `+`, `-`, `min`, `max` and comparisons need
+   the same quantity on both sides (`Integer` mixes with `Decimal`); `Money × scalar` is
+   `Money`, `Money / Money` of one currency is a `Ratio`, `Money × Money` is refused. A `Ratio`
+   is a plain number written with `%`: `1 %` is `0.01`. A param takes the type of its literal,
+   so a ratio written as a decimal in a param is a `Decimal`.
+9. **Three-valued logic is given for `and` only.** `or` and `not` follow the same logic
+   (`true or unknown = true`); arithmetic, comparison, `min`, `max` and `round` of an unknown
+   are unknown; a fact that is not given is unknown. `missing` lists the unknown facts that
+   keep the result unknown, not every fact that was not given.
+10. **`anchor` names a date the engine cannot compute.** The caller passes the date
+    (`evaluate(..., { on })`); the anchor is declared and carried into the trace, nothing more.
+11. **Exceptions.** "No order between them" is read as: the only order is `exception_of`
+    itself, so an exception of an exception wins over it, and two applicable exceptions of the
+    same clause are a `conflict`. An exception is considered only when its parent is in force
+    and applies; while it is unknown whether an exception applies, the result is `incomplete`.
+    "Unordered exceptions" can be refused before evaluation only by enumeration: 0.1 proves it
+    for conditions that read `Boolean` and `Enum` facts, and leaves the others to evaluation.
+12. **Some failures have no state.** A fact of the wrong type, an evaluation date that is not
+    a date and a division by zero inside a rounded division raise an error instead of
+    returning one of the five states.
+13. **`supports` has no vocabulary.** Read as `params.<name>`, `output`, `output.<name>`,
+    `applies_if` or `rows.<id>`. A `literal` is looked for in the quotes that declare they
+    support it, in every quote of the clause otherwise, after collapsing white space. It is a
+    substring test: `1 por ciento` is also found inside `11 por ciento`.
+14. **A `derived` param has no place for its formula**, so nothing about it is checked.
+15. **Examples do not say on which date they run.** An example takes an optional `on`; without
+    it, the clause's `valid.from`. `expect` is one of the unresolved states or the outputs to
+    compare (by value: `1000.00 EUR` equals `1000.0000 EUR`).
+16. **Literals in expressions.** An enum member is written in single quotes
+    (`status == 'student'`); `2015-01-01` is always a date, never two subtractions.
+17. **"Clause and revision" in the trace** is the clause id and the sha256 of the loaded
+    clause (its typed trees included), not of the file. The hash of the source text (§5) is
+    not carried.
+18. **The example of §4.2 holds more than its quote.** The quoted sentence says nothing of
+    rounding the cap, so the clause in `packs/es-tax` leaves `rounding` out. Its `valid.from`
+    is the date of the first version of the article that holds the sentence; whether the limit
+    applies by the start or the end of the tax period (`anchor: period.end`) is not settled by
+    that sentence and is left to the professional's review.

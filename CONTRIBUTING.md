@@ -46,5 +46,14 @@ which keep their official name (`modelo`, `convention collective`).
 
 ```bash
 pnpm install
-pnpm fmt:check   # formatting (oxfmt); fix with pnpm fmt
+pnpm fmt:check             # formatting (oxfmt); fix with pnpm fmt
+pnpm lint                  # oxlint, correctness rules as errors
+pnpm typecheck             # tsc --noEmit
+pnpm test                  # vitest: the engine's tests and every example of every pack
+pnpm clausal check packs   # the checks a pack must pass (CI job "packs")
 ```
+
+`clausal check` refuses: an unknown key; a duplicate id; a source without quote; a `literal`
+whose text is not verbatim in a quote; a unit or type error; a cycle; a gap or an overlap in
+the validity of a clause's revisions; exceptions that can apply together; a decision table in
+which a combination of inputs matches no row or several; a failing example.
