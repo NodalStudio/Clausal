@@ -1,0 +1,81 @@
+id: es.vat.input.vehicle-presumption
+kind: decision
+title: How far a vehicle is presumed used for the business, for the deduction of its VAT
+# Rule 2 of art. 95.Tres only. Any other capital good follows rule 1, a foreseeable use that no
+# figure of the text gives. The presumption yields to proof of another use (rules 3 and 4).
+valid: { from: 1998-01-01 }
+sources:
+  - ref: es-boe-boe-a-1992-28740-a95@1998-01-01
+    quote: >-
+      Cuando se trate de vehículos automóviles de turismo y sus remolques, ciclomotores y
+      motocicletas, se presumirán afectados al desarrollo de la actividad empresarial o
+      profesional en la proporción del 50 por 100.
+    supports: [applies_if, rows.ordinary-use, rows.goods-in-a-car]
+  - ref: es-boe-boe-a-1992-28740-a95@1998-01-01
+    quote: >-
+      los vehículos que se relacionan a continuación se presumirán afectados al desarrollo de la
+      actividad empresarial o profesional en la proporción del 100 por 100: a) Los vehículos
+      mixtos utilizados en el transporte de mercancías.
+    supports: [rows.goods-in-a-mixed-vehicle]
+  - ref: es-boe-boe-a-1992-28740-a95@1998-01-01
+    quote: >-
+      b) Los utilizados en la prestación de servicios de transporte de viajeros mediante
+      contraprestación. c) Los utilizados en la prestación de servicios de enseñanza de
+      conductores o pilotos mediante contraprestación. d) Los utilizados por sus fabricantes en
+      la realización de pruebas, ensayos, demostraciones o en la promoción de ventas. e) Los
+      utilizados en los desplazamientos profesionales de los representantes o agentes
+      comerciales. f) Los utilizados en servicios de vigilancia.
+    supports: [rows.listed-use]
+facts:
+  # A four-wheel drive is a passenger car whatever its build ("en todo caso").
+  vehicle:
+    type: Enum<passenger_car | mixed_vehicle | moped_or_motorcycle | other_good>
+    from: qualified
+  use:
+    type: >-
+      Enum<goods_transport | paid_passenger_transport | paid_driving_lessons |
+      tests_by_the_manufacturer | trips_of_a_sales_representative | surveillance | other_use>
+    from: qualified
+applies_if: vehicle != 'other_good'
+hit_policy: unique
+rows:
+  - id: ordinary-use
+    source: es-boe-boe-a-1992-28740-a95@1998-01-01
+    when: { use: other_use }
+    then: { presumed_business_use: 50 % }
+  - id: goods-in-a-car
+    source: es-boe-boe-a-1992-28740-a95@1998-01-01
+    when: { vehicle: [passenger_car, moped_or_motorcycle], use: goods_transport }
+    then: { presumed_business_use: 50 % }
+  - id: goods-in-a-mixed-vehicle
+    source: es-boe-boe-a-1992-28740-a95@1998-01-01
+    when: { vehicle: mixed_vehicle, use: goods_transport }
+    then: { presumed_business_use: 100 % }
+  - id: listed-use
+    source: es-boe-boe-a-1992-28740-a95@1998-01-01
+    when:
+      use:
+        - paid_passenger_transport
+        - paid_driving_lessons
+        - tests_by_the_manufacturer
+        - trips_of_a_sales_representative
+        - surveillance
+    then: { presumed_business_use: 100 % }
+plain:
+  en: A car or a motorcycle is presumed half used for the business, and wholly used in the cases the law lists.
+examples:
+  - given: { vehicle: passenger_car, use: other_use }
+    expect: { presumed_business_use: 50 % }
+  - given: { vehicle: mixed_vehicle, use: goods_transport }
+    expect: { presumed_business_use: 100 % }
+  - given: { vehicle: passenger_car, use: goods_transport }
+    expect: { presumed_business_use: 50 % }
+  - given: { vehicle: moped_or_motorcycle, use: surveillance }
+    expect: { presumed_business_use: 100 % }
+  - given: { vehicle: passenger_car }
+    expect: incomplete
+  - given: { vehicle: other_good, use: other_use }
+    expect: not_applicable
+  - on: 1997-12-31
+    given: { vehicle: passenger_car, use: other_use }
+    expect: unsupported

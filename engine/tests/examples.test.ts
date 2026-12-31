@@ -1,13 +1,13 @@
-// Every clause of every pack: the checks pass, and each example runs as its own test.
+// Every clause of the examples: the checks pass, and each example runs as its own test.
 
 import { describe, expect, it } from "vitest";
 import { check, runExample } from "../check.ts";
 import { evaluate } from "../evaluate.ts";
 import { readClauseFiles } from "../loader.ts";
 
-const report = check(readClauseFiles("packs"));
+const report = check(readClauseFiles("examples"));
 
-describe("packs", () => {
+describe("examples", () => {
   it("pass every check", () => {
     expect(report.issues).toEqual([]);
     expect(report.set.clauses.length).toBeGreaterThan(0);

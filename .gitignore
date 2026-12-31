@@ -8,3 +8,4 @@ dist
 
 # Per-agent git worktrees (Claude Code).
 /.claude/worktrees/
+/rules.html

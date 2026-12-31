@@ -1,14 +1,18 @@
 # Clausal
 
-A format to write the operational consequences of legal texts as small, sourced, dated and
-tested units, called **clauses**, and a reference engine that evaluates them exactly and
-explains every result back to the article version it comes from.
+A pattern for a project that applies legal rules: how to write each rule as a small, sourced,
+dated and tested unit, and how to show the rules to people who do not read code. The rules live in
+the project that uses them. This repository holds the requirements, a written format and its
+engine, a generator for the page of the rules, and examples.
 
-**Status: draft format, experimental engine.** The format is being discussed in
+To use it in a project, start with [ADOPTING.md](ADOPTING.md).
+
+**Status: draft format, experimental engine.** The pattern is set out in
+[RFC 0002](rfcs/0002-a-pattern-to-adopt.md), the format in
 [RFC 0001](rfcs/0001-clauses-facts-and-evaluation.md); comments and objections are welcome as
-issues. Engine 0.1 implements it for three kinds of clause (`parameter`, `calculation`,
-`decision`) with exact decimals, typed expressions, exceptions, traces and the checks a pack
-must pass; what it leaves out, and what the RFC did not settle, is listed at the end of the RFC.
+issues. Engine 0.1 implements the format for three kinds of clause (`parameter`, `calculation`,
+`decision`) with exact decimals, typed expressions, exceptions, traces and the checks a set
+of clauses must pass; what it leaves out, and what the RFC did not settle, is listed at the end of the RFC.
 
 ## What a clause looks like
 
@@ -52,7 +56,7 @@ examples:
 
 ## What it is not
 
-A language for legal reasoning, a general-purpose rule engine, a workflow tool, or legal
+A library of law, a language for legal reasoning, a general-purpose rule engine, a workflow tool, or legal
 advice. Nothing in this repository is a certified statement of the law.
 
 ## Layout
@@ -61,23 +65,24 @@ advice. Nothing in this repository is a certified statement of the law.
 rfcs/        design documents
 engine/      reference implementation in TypeScript: values, expressions, loader, evaluator,
              trace, checks, and the `clausal` command
-packs/       sets of clauses per jurisdiction and domain (es-tax: one clause so far)
-spec/        the canonical model as JSON Schema (planned)
-review/      the generated review sheet (planned)
+examples/    clauses that show the format; nobody maintains them as a statement of the law
+review/      the page of the rules: its model, its generator and its fonts
+ADOPTING.md  what a project must meet, and the steps to get there
 ```
 
 ## Using it
 
 ```bash
 pnpm install
-pnpm clausal check packs   # load every clause, run the checks and the examples
+pnpm clausal check examples             # load every clause, run the checks and the examples
+pnpm clausal page rules.html examples   # the same, then the page of the rules
 pnpm test
 ```
 
 ```ts
 import { check, evaluate, readClauseFiles } from "./engine/index.ts";
 
-const { set } = check(readClauseFiles("packs"));
+const { set } = check(readClauseFiles("examples"));
 const result = evaluate(
   set,
   "es.cit.client-entertainment.cap",

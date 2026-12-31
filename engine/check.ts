@@ -1,4 +1,4 @@
-// The checks behind `clausal check`: everything a pack must satisfy before a person reviews it.
+// The checks behind `clausal check`: everything a set of clauses must satisfy before a person reviews it.
 // Works on file contents, so it reads nothing itself.
 
 import { type Clause, domain, parseClause } from "./clause.ts";

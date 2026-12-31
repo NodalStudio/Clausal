@@ -1,4 +1,4 @@
-// The engine's only I/O: reading the clause files of a pack from disk.
+// The engine's only I/O: reading the clause files of a directory from disk.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

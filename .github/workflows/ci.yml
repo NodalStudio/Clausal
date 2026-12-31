@@ -58,8 +58,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test
 
-  packs:
-    name: packs
+  examples:
+    name: examples
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,4 +69,4 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm clausal check packs
+      - run: pnpm clausal page rules.html examples
