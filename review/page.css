@@ -1,0 +1,463 @@
+:root {
+  --ink: #14231f;
+  --soft: #50625c;
+  --form: #dcebe5;
+  --form-line: #7fa598;
+  --official: #0b5d4b;
+  --marker: #ffe066;
+  --warn: #9c2b1f;
+  --line: #cfdad6;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 1.5rem;
+}
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font:
+    400 1.0625rem/1.55 "Public Sans",
+    system-ui,
+    sans-serif;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+a {
+  color: var(--official);
+  text-underline-offset: 0.18em;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  background-color: var(--marker);
+}
+mark {
+  background: var(--marker);
+  color: inherit;
+  padding: 0 0.15em;
+}
+[hidden] {
+  display: none !important;
+}
+
+.top {
+  background: var(--official);
+  color: #fff;
+  padding: 2.25rem clamp(1rem, 4vw, 3.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+  align-items: end;
+  justify-content: space-between;
+}
+.top h1 {
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.top p {
+  margin-top: 0.6rem;
+  max-width: 60ch;
+}
+.search {
+  flex: 0 1 24rem;
+  font-weight: 600;
+}
+.search input {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.8rem;
+  border: 0;
+  border-bottom: 3px solid var(--marker);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 6rem;
+  max-width: 100rem;
+}
+.index {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  max-height: calc(100vh - 3rem);
+  overflow: auto;
+}
+.index h2 {
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+.index ul {
+  list-style: none;
+}
+.index a {
+  display: block;
+  padding: 0.5rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.index a:hover {
+  text-decoration: underline;
+}
+.index .uncovered a {
+  color: var(--warn);
+}
+
+.topic + .topic {
+  margin-top: 5rem;
+}
+.topic > header {
+  max-width: 48rem;
+}
+.topic h2 {
+  font-size: clamp(1.5rem, 2.4vw, 2.0625rem);
+  line-height: 1.18;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.plain {
+  margin-top: 0.75rem;
+  font-size: 1.1875rem;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.pending {
+  color: var(--warn);
+}
+.approved {
+  color: var(--official);
+  font-weight: 600;
+}
+.versions ol {
+  display: flex;
+  list-style: none;
+  margin-top: 1rem;
+  border-top: 3px solid var(--line);
+  width: fit-content;
+}
+.versions a {
+  display: block;
+  padding: 0.6rem 1.5rem 0 0;
+  position: relative;
+  font-size: 0.9375rem;
+}
+.versions a::before {
+  content: "";
+  position: absolute;
+  top: -0.6rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--official);
+}
+.versions [aria-current] {
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+.versions [aria-current]::before {
+  background: var(--official);
+}
+
+/* The questions read as a paper form: a tinted ground, white where one answers. */
+.finder {
+  background: var(--form);
+  padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 0;
+  margin-top: 2rem;
+}
+.finder-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 2.5rem;
+}
+.finder h3 {
+  font-size: 1.25rem;
+}
+.finder button {
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--official);
+  background: none;
+  border: 0;
+  padding: 0.5rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.finder fieldset {
+  border: 0;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+.finder legend {
+  padding: 0;
+  font-weight: 600;
+}
+.needed legend {
+  box-shadow: inset 0 -0.5em var(--marker);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff;
+  border: 1px solid var(--form-line);
+  padding: 0.5rem 0.85rem 0.5rem 0.65rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.options input {
+  appearance: none;
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  border: 2px solid var(--official);
+  border-radius: 50%;
+}
+.options input:checked {
+  background: var(--official);
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.options label:has(:checked) {
+  border-color: var(--official);
+  box-shadow: inset 0 0 0 1px var(--official);
+}
+.options label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.options input:focus-visible {
+  outline: none;
+}
+.outcome {
+  margin: 1.5rem calc(-1 * clamp(1rem, 2.5vw, 2rem)) 0;
+  padding: 0.9rem clamp(1rem, 2.5vw, 2rem);
+  border-top: 1px solid var(--form-line);
+  font-weight: 600;
+}
+[data-state="resolved"] .outcome {
+  background: var(--official);
+  color: #fff;
+}
+[data-state="resolved"] .outcome a {
+  color: inherit;
+}
+[data-state="not_applicable"] .outcome,
+[data-state="unsupported"] .outcome,
+[data-state="conflict"] .outcome {
+  background: var(--warn);
+  color: #fff;
+}
+
+/* The rule, and facing it in the margin the words of the law. */
+.rule,
+.condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  gap: 0 clamp(1.5rem, 3vw, 3rem);
+  padding: 1.75rem 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 1rem;
+}
+.rule h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+}
+.rule h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.rule h3 a:hover {
+  text-decoration: underline;
+}
+.rule h4,
+.condition h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+.body {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+.body section {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0 1rem;
+}
+.body .asks,
+.body .uncertain {
+  display: block;
+  padding-left: 1rem;
+  border-left: 4px solid var(--marker);
+}
+.body .uncertain {
+  border-color: var(--line);
+  font-size: 0.9375rem;
+}
+.asks ul {
+  margin: 0.4rem 0 0 1.1rem;
+}
+.body dt {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.body dd + dt {
+  margin-top: 0.5rem;
+}
+.body i {
+  font-style: normal;
+  color: var(--soft);
+}
+.gives dd {
+  font-weight: 700;
+}
+.law {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+.law blockquote {
+  font:
+    400 1.0625rem/1.5 "STIX Two Text",
+    Georgia,
+    serif;
+  hyphens: auto;
+}
+.law figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.rule.applies {
+  background: linear-gradient(var(--form), var(--form)) 0 0 / 100% 100% no-repeat;
+  box-shadow:
+    -1rem 0 var(--form),
+    1rem 0 var(--form);
+}
+.rule.aside {
+  padding: 0.6rem 0;
+}
+.rule.aside h3 {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--soft);
+  text-decoration: line-through;
+}
+.rule.aside .body,
+.rule.aside .law {
+  display: none;
+}
+
+.examples {
+  margin-top: 1.25rem;
+}
+.examples summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--official);
+  padding: 0.4rem 0;
+}
+.examples table {
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.examples th,
+.examples td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 2.5rem 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.uncovered h2 {
+  color: var(--warn);
+}
+.no-match {
+  font-size: 1.1875rem;
+}
+
+@media (max-width: 68rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .index {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 48rem) {
+  .rule,
+  .condition {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .law {
+    padding-left: 1rem;
+    border-left: 4px solid var(--form);
+  }
+  .body section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .search,
+  .index,
+  .finder {
+    display: none;
+  }
+  .layout {
+    display: block;
+    padding: 1rem 0;
+  }
+  .top {
+    background: none;
+    color: inherit;
+    padding: 0;
+  }
+  .rule {
+    break-inside: avoid;
+  }
+}

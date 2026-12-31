@@ -210,6 +210,9 @@ and a hash.
 
 ## 7. Repository layout
 
+> [RFC 0002](0002-a-pattern-to-adopt.md) replaces this layout: `packs/` is `examples/`, `spec/` is
+> dropped, and the rules of a project live in that project. It also answers questions 1 and 6 of §9.
+
 ```
 spec/        the canonical model as JSON Schema, and this RFC series
 engine/      reference implementation (TypeScript): loader, types, evaluator, trace, checks
@@ -341,7 +344,7 @@ implemented and is recorded here, to be settled by a revision of this RFC.
     clause (its typed trees included), not of the file. The hash of the source text (§5) is
     not carried.
 18. **The example of §4.2 holds more than its quote.** The quoted sentence says nothing of
-    rounding the cap, so the clause in `packs/es-tax` leaves `rounding` out and returns the
+    rounding the cap, so the clause in `examples/es-tax` leaves `rounding` out and returns the
     exact product (`333.33 EUR × 1 %` is `3.3333 EUR`). Nor does it say what a negative
     turnover or expense gives: the clause adds no guard. Both are left to the professional's
     review. Its `valid.from` and its anchor come from a second source, the law's final

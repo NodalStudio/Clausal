@@ -7,6 +7,7 @@ in order, discussed in a pull request. Code follows an accepted RFC.
 
 ## Clauses
 
+- An example is added when it shows something no other does, not to cover a law.
 - Every legal value is **read from the official text**, never recalled from memory, a model's
   included. A clause cites the exact version of the article it encodes and quotes it in the
   language of the source; quotes are never translated or paraphrased.
@@ -49,8 +50,8 @@ pnpm install
 pnpm fmt:check             # formatting (oxfmt); fix with pnpm fmt
 pnpm lint                  # oxlint, correctness rules as errors
 pnpm typecheck             # tsc --noEmit
-pnpm test                  # vitest: the engine's tests and every example of every pack
-pnpm clausal check packs   # the checks a pack must pass (CI job "packs")
+pnpm test                  # vitest: the engine, the page and every example of every clause
+pnpm clausal check examples   # the checks a set of clauses must pass (CI job "examples")
 ```
 
 `clausal check` refuses: an unknown key; a duplicate id; a source without quote; a `literal`
